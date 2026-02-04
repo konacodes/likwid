@@ -12,6 +12,7 @@ from water_ascii import (
     drop_water,
     push_momentum,
     add_wave,
+    apply_spout,
     terrain_flat,
     terrain_bowl,
     terrain_slope,
@@ -262,6 +263,35 @@ class TestWaterInteraction:
 
         assert h_new[:, :3].sum() > initial_left
 
+    def test_apply_spout_adds_water(self):
+        """Spout should add water in top-left area."""
+        H, W = 20, 30
+        h = np.zeros((H, W), dtype=np.float32)
+        hu = np.zeros((H, W), dtype=np.float32)
+        hv = np.zeros((H, W), dtype=np.float32)
+        config = WaterConfig()
+
+        h_new, hu_new, hv_new = apply_spout(h, hu, hv, config)
+
+        # Should have added water
+        assert h_new.sum() > 0
+        # Water should be in top-left area
+        assert h_new[:5, :10].sum() > h_new[10:, 20:].sum()
+
+    def test_apply_spout_adds_momentum(self):
+        """Spout should add downward and rightward momentum."""
+        H, W = 20, 30
+        h = np.ones((H, W), dtype=np.float32) * 0.1
+        hu = np.zeros((H, W), dtype=np.float32)
+        hv = np.zeros((H, W), dtype=np.float32)
+        config = WaterConfig()
+
+        h_new, hu_new, hv_new = apply_spout(h, hu, hv, config)
+
+        # Should have positive momentum (downward and rightward)
+        assert hv_new[:5, :10].sum() > 0  # Downward
+        assert hu_new[:5, :10].sum() > 0  # Rightward
+
 
 class TestWaterShaders:
     """Tests for ASCII water shader functions."""
@@ -437,6 +467,28 @@ class TestWaterSimulation:
         assert not sim.config.rain
         sim.toggle_rain()
         assert sim.config.rain
+
+    def test_toggle_spout(self):
+        """Toggle spout should flip spout state."""
+        sim = WaterSimulation(30, 50)
+
+        assert not sim.config.spout
+        sim.toggle_spout()
+        assert sim.config.spout
+        sim.toggle_spout()
+        assert not sim.config.spout
+
+    def test_spout_adds_water_over_time(self):
+        """With spout enabled, water should accumulate."""
+        sim = WaterSimulation(30, 50)
+        sim.config.spout = True
+        sim.config.auto_sources = False  # Disable other sources
+
+        initial_water = sim.h.sum()
+        for _ in range(10):
+            sim.step()
+
+        assert sim.h.sum() > initial_water
 
 
 class TestWaterConfig:

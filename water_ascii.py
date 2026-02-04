@@ -31,9 +31,11 @@ class WaterConfig:
     color_mode: bool = True         # ANSI color
     rain: bool = False              # Random drops
     drain: bool = False             # Open bottom boundary
+    spout: bool = False             # Continuous spout from top-left
     drop_amount: float = 1.5        # Water added per click
     drop_radius: float = 3.0        # Click splat size
     auto_sources: bool = True       # Ambient sources (drips, currents)
+    spout_strength: float = 0.8     # Water flow rate from spout
 
 
 # =============================================================================
@@ -593,6 +595,38 @@ def auto_water_sources(h: np.ndarray, hu: np.ndarray, hv: np.ndarray,
     return h, hu, hv
 
 
+def apply_spout(h: np.ndarray, hu: np.ndarray, hv: np.ndarray,
+                config: WaterConfig) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Apply continuous water spout from top-left corner.
+    Water falls down and flows right, interacting with walls.
+
+    Args:
+        h, hu, hv: Simulation fields
+        config: Configuration
+
+    Returns:
+        Tuple of (h, hu, hv) with spout applied
+    """
+    H, W = h.shape
+    strength = config.spout_strength
+
+    # Spout position: top-left corner (a few cells from edge)
+    spout_x = 5
+    spout_y = 2
+
+    # Add water at spout location
+    h = drop_water(h, spout_x, spout_y, amount=strength, radius=2.0,
+                   aspect=config.aspect_ratio)
+
+    # Add downward and rightward momentum (water falls and flows)
+    # Positive hv = downward (terminal y increases downward)
+    hv[spout_y:spout_y+3, spout_x-1:spout_x+2] += strength * 1.5
+    hu[spout_y:spout_y+3, spout_x-1:spout_x+2] += strength * 0.5
+
+    return h, hu, hv
+
+
 # =============================================================================
 # Main Simulation Class
 # =============================================================================
@@ -666,6 +700,10 @@ class WaterSimulation:
         """Toggle rain mode."""
         self.config.rain = not self.config.rain
 
+    def toggle_spout(self):
+        """Toggle spout mode (continuous water from top-left)."""
+        self.config.spout = not self.config.spout
+
     def add_wave_left(self):
         """Add a wave from the left side."""
         self.h, self.hu = add_wave(self.h, self.hu, 'left', strength=1.5)
@@ -703,6 +741,12 @@ class WaterSimulation:
         if self.config.auto_sources:
             self.h, self.hu, self.hv = auto_water_sources(
                 self.h, self.hu, self.hv, self.time, self.config
+            )
+
+        # Apply spout if enabled
+        if self.config.spout:
+            self.h, self.hu, self.hv = apply_spout(
+                self.h, self.hu, self.hv, self.config
             )
 
         # Compute adaptive timestep
@@ -790,6 +834,8 @@ def main(stdscr):
                 sim.add_wave_left()
             elif key == ord('f') or key == ord('F'):
                 sim.toggle_rain()
+            elif key == ord('p') or key == ord('P'):
+                sim.toggle_spout()
             elif key == ord('a') or key == ord('A'):
                 sim.config.auto_sources = not sim.config.auto_sources
             elif key == ord('+') or key == ord('='):
@@ -849,12 +895,13 @@ def main(stdscr):
             pause_str = "[PAUSED] " if sim.paused else ""
             drain_str = "Drain " if sim.config.drain else ""
             rain_str = "Rain " if sim.config.rain else ""
+            spout_str = "Spout " if sim.config.spout else ""
             auto_str = "Auto " if sim.config.auto_sources else ""
 
             status = (f" {pause_str}FPS:{fps:5.1f} | {mode_name:12s} | "
                       f"Terrain:{terrain_name:6s} | g:{sim.config.g:.1f} | "
-                      f"{drain_str}{rain_str}{auto_str}| "
-                      f"[T]errain [D]rain [W]ave [F]rain [V]iz [R]eset [Q]uit ")
+                      f"{drain_str}{rain_str}{spout_str}{auto_str}| "
+                      f"[T]errain [D]rain [W]ave [F]rain [P]our [V]iz [R]eset [Q]uit ")
 
             try:
                 stdscr.attron(curses.A_REVERSE)
