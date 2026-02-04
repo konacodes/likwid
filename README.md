@@ -38,22 +38,10 @@ Both simulations are fully interactive, support mouse input for adding forces an
 
 ## Installation
 
-### Using uv (recommended)
-
-```bash
-uv tool install likwid
-```
-
-### Using pip
-
-```bash
-pip install likwid
-```
-
 ### From source
 
 ```bash
-git clone https://github.com/jace/likwid.git
+git clone https://github.com/konacodes/likwid.git
 cd likwid
 uv sync
 ```
@@ -61,10 +49,6 @@ uv sync
 ## Usage
 
 ### Smoke/Fluid Simulation (Navier-Stokes)
-
-```bash
-likwid-fluid
-```
 
 Or run directly:
 
@@ -88,10 +72,6 @@ uv run python -m likwid.fluid_ascii
 | Mouse drag | Add fluid and forces |
 
 ### Water Simulation (Shallow Water Equations)
-
-```bash
-likwid-water
-```
 
 Or run directly:
 
